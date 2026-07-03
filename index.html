@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>사진 모아 PDF 변환기 (앨범 메이커)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- jsPDF Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        /* 드래그 앤 드롭 영역 하이라이트 효과 */
+        .drag-over {
+            border-color: #3b82f6 !important;
+            background-color: #eff6ff !important;
+        }
+        /* 이미지 순서 변경을 위한 커서 스타일 */
+        .sortable-item {
+            cursor: grab;
+        }
+        .sortable-item:active {
+            cursor: grabbing;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 font-sans">
+
+    <!-- 네비게이션 바 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 text-white p-2.5 rounded-xl shadow-md shadow-blue-200">
+                    <i class="fa-solid fa-images text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-900 tracking-tight">포토 앨범 PDF 변환기</h1>
+                    <p class="text-xs text-slate-500">여러 사진을 모아 나만의 PDF 앨범으로 변환하세요</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="clear-btn" class="px-4 py-2 border border-slate-200 text-slate-600 rounded-lg text-sm font-semibold hover:bg-slate-50 transition duration-200 flex items-center gap-1.5">
+                    <i class="fa-solid fa-trash-can"></i> 전체 비우기
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- 왼쪽: 설정 및 업로드 컨트롤러 (1열) -->
+            <div class="lg:col-span-1 space-y-6">
+                <!-- 1. PDF 설정 카드 -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+                    <h2 class="text-base font-bold text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
+                        <span class="w-1.5 h-4 bg-blue-600 rounded-full"></span>
+                        1. 앨범 및 용지 설정
+                    </h2>
+                    
+                    <!-- 페이지당 이미지 수 -->
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">페이지당 이미지 배치</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <label class="relative flex flex-col items-center justify-center p-3 border rounded-xl cursor-pointer hover:border-blue-500 hover:bg-blue-50/30 transition text-center select-none" id="label-layout-1">
+                                <input type="radio" name="layout" value="1" class="sr-only" checked>
+                                <span class="text-lg font-bold text-slate-800">1장</span>
+                                <span class="text-[10px] text-slate-500 mt-1">포스터형</span>
+                            </label>
+                            <label class="relative flex flex-col items-center justify-center p-3 border rounded-xl cursor-pointer hover:border-blue-500 hover:bg-blue-50/30 transition text-center select-none" id="label-layout-2">
+                                <input type="radio" name="layout" value="2" class="sr-only">
+                                <span class="text-lg font-bold text-slate-800">2장</span>
+                                <span class="text-[10px] text-slate-500 mt-1">상하 분할</span>
+                            </label>
+                            <label class="relative flex flex-col items-center justify-center p-3 border rounded-xl cursor-pointer hover:border-blue-500 hover:bg-blue-50/30 transition text-center select-none" id="label-layout-4">
+                                <input type="radio" name="layout" value="4" class="sr-only">
+                                <span class="text-lg font-bold text-slate-800">4장</span>
+                                <span class="text-[10px] text-slate-500 mt-1">그리드형</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- 용지 방향 -->
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">용지 방향</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="relative flex items-center justify-center gap-2 p-2.5 border rounded-xl cursor-pointer hover:border-blue-500 hover:bg-blue-50/30 transition select-none" id="label-orient-p">
+                                <input type="radio" name="orientation" value="p" class="sr-only" checked>
+                                <i class="fa-solid fa-file text-sm text-slate-500"></i>
+                                <span class="text-sm font-medium">세로 (Portrait)</span>
+                            </label>
+                            <label class="relative flex items-center justify-center gap-2 p-2.5 border rounded-xl cursor-pointer hover:border-blue-500 hover:bg-blue-50/30 transition select-none" id="label-orient-l">
+                                <input type="radio" name="orientation" value="l" class="sr-only">
+                                <i class="fa-solid fa-file text-sm rotate-90 text-slate-500"></i>
+                                <span class="text-sm font-medium">가로 (Landscape)</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- 용지 여백 설정 -->
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">여백 크기</label>
+                        <select id="margin-select" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                            <option value="10" selected>기본 여백 (10mm)</option>
+                            <option value="5">좁은 여백 (5mm)</option>
+                            <option value="20">넓은 여백 (20mm)</option>
+                            <option value="0">여백 없음 (0mm, 화면 꽉 채움)</option>
+                        </select>
+                    </div>
+
+                    <!-- 저장 파일명 -->
+                    <div>
+                        <label for="pdf-filename" class="block text-sm font-semibold text-slate-700 mb-2">저장할 PDF 파일명</label>
+                        <div class="relative">
+                            <input type="text" id="pdf-filename" value="my_photo_album" class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-12 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                            <span class="absolute right-3 top-2 text-slate-400 text-sm font-medium">.pdf</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. 생성 실행 카드 -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                    <button id="generate-btn" class="w-full py-4 px-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-base font-bold shadow-lg shadow-blue-200 transition duration-200 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none" disabled>
+                        <i class="fa-solid fa-file-pdf text-lg"></i>
+                        PDF 파일 생성 및 다운로드
+                    </button>
+                    <p class="text-xs text-center text-slate-400">업로드된 사진 개수와 설정을 기준으로 최적의 레이아웃을 구성합니다.</p>
+                </div>
+            </div>
+
+            <!-- 오른쪽: 사진 드롭 영역 및 업로드된 파일 리스트 (2열) -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- 드래그앤드롭 박스 -->
+                <div id="drop-zone" class="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-10 text-center hover:border-blue-500 transition-colors duration-200 cursor-pointer flex flex-col items-center justify-center min-h-[220px]">
+                    <input type="file" id="file-input" multiple accept="image/*" class="hidden">
+                    <div class="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mb-4 text-blue-600">
+                        <i class="fa-solid fa-cloud-arrow-up text-2xl"></i>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-800 mb-1">이곳에 여러 장의 사진을 드래그하여 올려놓으세요</h3>
+                    <p class="text-sm text-slate-500 mb-4">또는 컴퓨터에서 파일 탐색기를 열어 직접 선택할 수 있습니다.</p>
+                    <button type="button" class="px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-semibold transition duration-200">
+                        컴퓨터에서 사진 찾기
+                    </button>
+                </div>
+
+                <!-- 사진 목록 관리 영역 -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                    <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-base font-bold text-slate-900">
+                                2. 추가된 사진 목록 
+                            </h2>
+                            <span id="photo-count" class="bg-slate-100 text-slate-600 text-xs px-2.5 py-0.5 rounded-full font-bold">0장</span>
+                        </div>
+                        <p class="text-xs text-slate-400 flex items-center gap-1">
+                            <i class="fa-solid fa-circle-info"></i> 항목을 드래그하여 임의로 순서를 변경할 수 있습니다.
+                        </p>
+                    </div>
+
+                    <!-- 텅 빈 상태일 때 표시할 레이아웃 -->
+                    <div id="empty-state" class="py-12 text-center text-slate-400">
+                        <i class="fa-regular fa-image text-4xl mb-3 block"></i>
+                        <p class="text-sm">아직 추가된 사진이 없습니다. 먼저 사진을 업로드해 주세요.</p>
+                    </div>
+
+                    <!-- 사진이 업로드되었을 때 보여주는 그리드 정렬판 -->
+                    <div id="image-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 max-h-[500px] overflow-y-auto pr-1">
+                        <!-- 동적으로 아이템이 들어갈 자리 -->
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+    </main>
+
+    <!-- 커스텀 토스트 알림 컴포넌트 -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-xl flex items-center gap-3 transform translate-y-20 opacity-0 transition-all duration-300 z-50">
+        <span id="toast-icon" class="text-green-400"><i class="fa-solid fa-circle-check"></i></span>
+        <span id="toast-message" class="text-sm font-medium">메시지 내용</span>
+    </div>
+
+    <!-- 로딩 스피너 및 작업 상태 진행창 -->
+    <div id="loading-overlay" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden flex-col items-center justify-center z-50">
+        <div class="bg-white p-8 rounded-2xl shadow-xl max-w-xs w-full text-center space-y-4 mx-4">
+            <div class="animate-spin text-blue-600 text-4xl mx-auto">
+                <i class="fa-solid fa-spinner"></i>
+            </div>
+            <h4 class="font-bold text-slate-900">PDF 파일을 만드는 중...</h4>
+            <p class="text-xs text-slate-500">사진의 해상도에 따라 몇 초 정도 시간이 소요될 수 있습니다. 잠시만 기다려 주세요.</p>
+        </div>
+    </div>
+
+    <script>
+        // 전역 상태 관리 객체
+        const state = {
+            images: [], // { id, name, src, aspectWidth, aspectHeight } 형식의 배열
+            draggedItemIndex: null // 순서 변경(드래그)을 위한 인덱스 저장
+        };
+
+        // DOM 요소 가져오기
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const imageGrid = document.getElementById('image-grid');
+        const emptyState = document.getElementById('empty-state');
+        const photoCountBadge = document.getElementById('photo-count');
+        const clearBtn = document.getElementById('clear-btn');
+        const generateBtn = document.getElementById('generate-btn');
+        const pdfFilenameInput = document.getElementById('pdf-filename');
+        const marginSelect = document.getElementById('margin-select');
+        const toast = document.getElementById('toast');
+        const toastMsg = document.getElementById('toast-message');
+        const toastIcon = document.getElementById('toast-icon');
+        const loadingOverlay = document.getElementById('loading-overlay');
+
+        // 라디오 버튼 선택 활성화 클래스 조절 기능들
+        function updateRadioUI() {
+            // 레이아웃 라디오 버튼
+            document.querySelectorAll('input[name="layout"]').forEach(radio => {
+                const label = document.getElementById(`label-layout-${radio.value}`);
+                if (radio.checked) {
+                    label.className = "relative flex flex-col items-center justify-center p-3 border border-blue-500 bg-blue-50/50 rounded-xl cursor-pointer text-center select-none ring-2 ring-blue-500/20";
+                } else {
+                    label.className = "relative flex flex-col items-center justify-center p-3 border border-slate-200 hover:border-slate-300 rounded-xl cursor-pointer text-center select-none hover:bg-slate-50";
+                }
+            });
+
+            // 방향 라디오 버튼
+            document.querySelectorAll('input[name="orientation"]').forEach(radio => {
+                const label = document.getElementById(`label-orient-${radio.value}`);
+                if (radio.checked) {
+                    label.className = "relative flex items-center justify-center gap-2 p-2.5 border border-blue-500 bg-blue-50/50 rounded-xl cursor-pointer select-none ring-2 ring-blue-500/20";
+                } else {
+                    label.className = "relative flex items-center justify-center gap-2 p-2.5 border border-slate-200 hover:border-slate-300 rounded-xl cursor-pointer select-none hover:bg-slate-50";
+                }
+            });
+        }
+
+        // 초기 라디오 선택 활성화 호출 및 이벤트 리스너 추가
+        document.querySelectorAll('input[name="layout"], input[name="orientation"]').forEach(input => {
+            input.addEventListener('change', updateRadioUI);
+        });
+        updateRadioUI();
+
+        // 사용자 편의 알림창 토스트 함수
+        function showToast(message, type = 'success') {
+            toastMsg.textContent = message;
+            if (type === 'success') {
+                toastIcon.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
+                toastIcon.className = 'text-green-500 text-lg';
+            } else {
+                toastIcon.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
+                toastIcon.className = 'text-amber-500 text-lg';
+            }
+            // 토스트 슬라이드 애니메이션 적용
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+            
+            setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // 업로드 파일 핸들러 (드롭하거나 인풋 파일이 선택되었을 때 호출)
+        function handleFiles(files) {
+            const validImageFiles = Array.from(files).filter(file => file.type.startsWith('image/'));
+            
+            if (validImageFiles.length === 0) {
+                showToast('추가된 파일 중 유효한 이미지 파일이 없습니다.', 'warning');
+                return;
+            }
+
+            let loadedCount = 0;
+            const tempImages = [];
+
+            validImageFiles.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = new Image();
+                    img.onload = function() {
+                        // 이미지의 오리지널 크기/비율 저장
+                        tempImages.push({
+                            id: crypto.randomUUID(),
+                            name: file.name,
+                            src: e.target.result,
+                            width: img.naturalWidth,
+                            height: img.naturalHeight,
+                            aspectRatio: img.naturalWidth / img.naturalHeight
+                        });
+
+                        loadedCount++;
+                        // 비동기로 이미지가 전부 로드되면 메인 상태에 병합
+                        if (loadedCount === validImageFiles.length) {
+                            state.images = [...state.images, ...tempImages];
+                            updateUI();
+                            showToast(`${validImageFiles.length}장의 사진이 성공적으로 등록되었습니다.`);
+                        }
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // 전체 초기화 함수
+        function clearAll() {
+            state.images = [];
+            updateUI();
+            showToast('전체 사진 목록이 초기화되었습니다.', 'warning');
+        }
+
+        // 개별 사진 삭제 함수
+        function deleteImage(id) {
+            state.images = state.images.filter(img => img.id !== id);
+            updateUI();
+            showToast('사진이 삭제되었습니다.');
+        }
+
+        // UI 갱신 (목록 그리기 및 활성화 토글)
+        function updateUI() {
+            // 버튼 상태
+            if (state.images.length > 0) {
+                generateBtn.removeAttribute('disabled');
+                emptyState.classList.add('hidden');
+                imageGrid.classList.remove('hidden');
+            } else {
+                generateBtn.setAttribute('disabled', 'true');
+                emptyState.classList.remove('hidden');
+                imageGrid.classList.add('hidden');
+            }
+
+            // 개수 배지 업데이트
+            photoCountBadge.textContent = `${state.images.length}장`;
+
+            // 그리드 렌더링
+            imageGrid.innerHTML = '';
+            state.images.forEach((img, index) => {
+                const card = document.createElement('div');
+                card.className = "sortable-item group relative bg-slate-50 rounded-xl overflow-hidden border border-slate-200 aspect-square flex flex-col items-center justify-center transition hover:shadow-md hover:border-slate-300";
+                card.draggable = true;
+                card.dataset.id = img.id;
+                card.dataset.index = index;
+
+                // 태그 뱃지 (가로형 / 세로형 구분 뱃지)
+                const isLandscape = img.aspectRatio > 1;
+                const ratioText = isLandscape ? '가로형' : (img.aspectRatio === 1 ? '정방형' : '세로형');
+                const badgeColor = isLandscape ? 'bg-amber-100 text-amber-800' : (img.aspectRatio === 1 ? 'bg-indigo-100 text-indigo-800' : 'bg-emerald-100 text-emerald-800');
+
+                card.innerHTML = `
+                    <div class="relative w-full h-full flex items-center justify-center bg-slate-100">
+                        <img src="${img.src}" alt="${img.name}" class="object-contain w-full h-full max-h-full">
+                        <span class="absolute top-2 left-2 bg-slate-900/70 text-white text-[11px] font-bold w-5 h-5 flex items-center justify-center rounded-full z-10">${index + 1}</span>
+                        <button type="button" class="delete-img-btn absolute top-2 right-2 bg-rose-500 hover:bg-rose-600 text-white w-6 h-6 rounded-lg opacity-0 group-hover:opacity-100 transition duration-150 flex items-center justify-center shadow-md z-10" data-id="${img.id}">
+                            <i class="fa-solid fa-xmark text-sm"></i>
+                        </button>
+                        <div class="absolute bottom-2 left-2 right-2 flex justify-between items-center bg-white/90 backdrop-blur-[2px] px-2 py-1 rounded-md text-[10px] text-slate-700 shadow-sm opacity-0 group-hover:opacity-100 transition duration-150">
+                            <span class="truncate pr-1 max-w-[60%]">${img.name}</span>
+                            <span class="font-bold px-1.5 py-0.5 rounded ${badgeColor}">${ratioText}</span>
+                        </div>
+                    </div>
+                `;
+
+                // 드래그 앤 드롭 정렬 이벤트 바인딩
+                card.addEventListener('dragstart', handleDragStart);
+                card.addEventListener('dragover', handleDragOver);
+                card.addEventListener('drop', handleDrop);
+                card.addEventListener('dragend', handleDragEnd);
+
+                imageGrid.appendChild(card);
+            });
+
+            // 개별 삭제 버튼 이벤트 연결
+            document.querySelectorAll('.delete-img-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const id = btn.getAttribute('data-id');
+                    deleteImage(id);
+                });
+            });
+        }
+
+        // 드래그 앤 드롭을 통한 사진 리스트 내부 정렬 핸들러
+        function handleDragStart(e) {
+            state.draggedItemIndex = parseInt(this.dataset.index);
+            e.dataTransfer.effectAllowed = 'move';
+            this.classList.add('opacity-40');
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            const targetIndex = parseInt(this.dataset.index);
+            if (state.draggedItemIndex === null || state.draggedItemIndex === targetIndex) return;
+
+            // 순서 교체 로직
+            const updatedImages = [...state.images];
+            const [removed] = updatedImages.splice(state.draggedItemIndex, 1);
+            updatedImages.splice(targetIndex, 0, removed);
+
+            state.images = updatedImages;
+            updateUI();
+        }
+
+        function handleDragEnd() {
+            this.classList.remove('opacity-40');
+            state.draggedItemIndex = null;
+        }
+
+        // 드래그 앤 드롭 영역 이벤트 바인딩 (파일 시스템 드롭)
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFiles(e.target.files);
+            }
+        });
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+
+        ['dragleave', 'dragend'].forEach(type => {
+            dropZone.addEventListener(type, () => {
+                dropZone.classList.remove('drag-over');
+            });
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            if (e.dataTransfer.files.length > 0) {
+                handleFiles(e.dataTransfer.files);
+            }
+        });
+
+        clearBtn.addEventListener('click', clearAll);
+
+        // PDF 생성 핵심 로직
+        async function generatePDF() {
+            if (state.images.length === 0) return;
+
+            // 로딩 오버레이 켜기
+            loadingOverlay.classList.remove('hidden');
+            loadingOverlay.classList.add('flex');
+
+            // 사용자가 지정한 옵션 수집
+            const layout = parseInt(document.querySelector('input[name="layout"]:checked').value);
+            const orientation = document.querySelector('input[name="orientation"]:checked').value;
+            const margin = parseFloat(marginSelect.value);
+            const filenameInputVal = pdfFilenameInput.value.trim();
+            const filename = filenameInputVal ? `${filenameInputVal}.pdf` : 'my_photo_album.pdf';
+
+            // 비동기 실행 지연을 주어 로딩창 띄울 시간을 벌기
+            await new Promise(resolve => setTimeout(resolve, 200));
+
+            try {
+                const { jsPDF } = window.jspdf;
+                // 'p'(세로) 또는 'l'(가로)의 A4 용지 규격을 밀리미터 단위로 생성
+                const doc = new jsPDF({
+                    orientation: orientation,
+                    unit: 'mm',
+                    format: 'a4'
+                });
+
+                // 용지 물리적 가로/세로 규격
+                const pageWidth = doc.internal.pageSize.getWidth();
+                const pageHeight = doc.internal.pageSize.getHeight();
+
+                // 가용 영역 (여백을 뺀 실제 이미지 삽입 공간)
+                const usableWidth = pageWidth - (margin * 2);
+                const usableHeight = pageHeight - (margin * 2);
+
+                const totalPhotos = state.images.length;
+                let processedPhotos = 0;
+
+                while (processedPhotos < totalPhotos) {
+                    if (processedPhotos > 0) {
+                        doc.addPage();
+                    }
+
+                    // 이번 페이지에 들어갈 이미지 목록 정의
+                    const pagePhotos = state.images.slice(processedPhotos, processedPhotos + layout);
+                    processedPhotos += pagePhotos.length;
+
+                    // 그리드 영역 구조 설계
+                    let cols = 1;
+                    let rows = 1;
+
+                    if (layout === 2) {
+                        if (orientation === 'p') {
+                            cols = 1; rows = 2; // 세로 용지는 상하로 분할 배치
+                        } else {
+                            cols = 2; rows = 1; // 가로 용지는 좌우로 분할 배치
+                        }
+                    } else if (layout === 4) {
+                        cols = 2; rows = 2; // 상하좌우 4개 그리드
+                    }
+
+                    // 개별 셀 크기
+                    const cellWidth = usableWidth / cols;
+                    const cellHeight = usableHeight / rows;
+
+                    pagePhotos.forEach((img, index) => {
+                        // 그리드 행열 상의 위치 결정
+                        const colIdx = index % cols;
+                        const rowIdx = Math.floor(index / cols);
+
+                        // 셀 내부 시작 지점 (여백 포함)
+                        const cellStartX = margin + (colIdx * cellWidth);
+                        const cellStartY = margin + (rowIdx * cellHeight);
+
+                        // 앨범 내부 패딩 (사진들끼리 엉겨붙지 않게 주는 최소 간격)
+                        const padding = layout > 1 ? 4 : 2; 
+                        const targetBoxWidth = cellWidth - (padding * 2);
+                        const targetBoxHeight = cellHeight - (padding * 2);
+
+                        // 형상(종횡비) 보존 유지 스케일링 핵심 계산
+                        let drawWidth = targetBoxWidth;
+                        let drawHeight = targetBoxWidth / img.aspectRatio;
+
+                        if (drawHeight > targetBoxHeight) {
+                            drawHeight = targetBoxHeight;
+                            drawWidth = targetBoxHeight * img.aspectRatio;
+                        }
+
+                        // 셀 내부의 정중앙으로 배치 이동
+                        const drawX = cellStartX + padding + (targetBoxWidth - drawWidth) / 2;
+                        const drawY = cellStartY + padding + (targetBoxHeight - drawHeight) / 2;
+
+                        // jsPDF를 통해 고품질로 이미지를 인쇄 추가
+                        doc.addImage(img.src, 'JPEG', drawX, drawY, drawWidth, drawHeight, undefined, 'FAST');
+                    });
+                }
+
+                // PDF 파일 로컬 PC로 저장
+                doc.save(filename);
+                showToast('성공적으로 PDF 파일 변환 및 다운로드가 완료되었습니다.');
+            } catch (err) {
+                console.error(err);
+                showToast('PDF 제작 중 오류가 발생했습니다. 다시 시도해 주세요.', 'warning');
+            } finally {
+                // 로딩 오버레이 끄기
+                loadingOverlay.classList.remove('flex');
+                loadingOverlay.classList.add('hidden');
+            }
+        }
+
+        // 다운로드 버튼 리스너 바인딩
+        generateBtn.addEventListener('click', generatePDF);
+    </script>
+</body>
+</html>
